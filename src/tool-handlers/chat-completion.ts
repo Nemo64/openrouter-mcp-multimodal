@@ -11,7 +11,7 @@ export interface ChatCompletionToolRequest {
 export async function handleChatCompletion(
   request: { params: { arguments: ChatCompletionToolRequest } },
   openai: OpenAI,
-  defaultModel?: string,
+  defaultModel: string,
 ) {
   const { messages, model, temperature, max_tokens } = request.params.arguments;
 
@@ -21,7 +21,7 @@ export async function handleChatCompletion(
 
   try {
     const completion = await openai.chat.completions.create({
-      model: model || defaultModel || 'nvidia/nemotron-nano-12b-v2-vl:free',
+      model: model || defaultModel,
       messages,
       temperature: temperature ?? 1,
       ...(max_tokens && { max_tokens }),

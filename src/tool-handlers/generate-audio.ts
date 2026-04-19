@@ -10,10 +10,6 @@ export interface GenerateAudioToolRequest {
   save_path?: string;
 }
 
-const DEFAULT_MODEL = 'openai/gpt-audio';
-const DEFAULT_VOICE = 'alloy';
-const DEFAULT_FORMAT = 'pcm16';
-
 const VALID_FORMATS = ['wav', 'mp3', 'flac', 'opus', 'pcm16'] as const;
 type OutputFormat = (typeof VALID_FORMATS)[number];
 
@@ -86,9 +82,16 @@ export function replaceExtension(filePath: string, newExt: string): string {
   return `${base}.${newExt}`;
 }
 
+export interface GenerateAudioDefaults {
+  model: string;
+  voice: string;
+  format: string;
+}
+
 export async function handleGenerateAudio(
   request: { params: { arguments: GenerateAudioToolRequest } },
   openai: OpenAI,
+  defaults: GenerateAudioDefaults,
 ) {
   const { prompt, model, voice, format, save_path } = request.params.arguments;
 
@@ -96,14 +99,19 @@ export async function handleGenerateAudio(
     return { content: [{ type: 'text', text: 'Prompt is required.' }], isError: true };
   }
 
+  const fallbackFormat: OutputFormat = (VALID_FORMATS as readonly string[]).includes(
+    defaults.format,
+  )
+    ? (defaults.format as OutputFormat)
+    : 'pcm16';
   const selectedFormat: OutputFormat = (VALID_FORMATS as readonly string[]).includes(format ?? '')
     ? (format as OutputFormat)
-    : DEFAULT_FORMAT;
-  const selectedVoice = voice?.trim() || DEFAULT_VOICE;
+    : fallbackFormat;
+  const selectedVoice = voice?.trim() || defaults.voice;
 
   try {
     const stream = await openai.chat.completions.create({
-      model: model || DEFAULT_MODEL,
+      model: model || defaults.model,
       messages: [{ role: 'user', content: prompt }],
       modalities: ['text', 'audio'],
       audio: { voice: selectedVoice, format: selectedFormat },

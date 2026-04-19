@@ -6,6 +6,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import OpenAI from 'openai';
+import type { Defaults } from './defaults.js';
 import { ModelCache } from './model-cache.js';
 import { OpenRouterAPIClient } from './openrouter-api.js';
 import { handleChatCompletion } from './tool-handlers/chat-completion.js';
@@ -31,10 +32,10 @@ export class ToolHandlers {
   private openai: OpenAI;
   private modelCache = ModelCache.getInstance();
   private apiClient: OpenRouterAPIClient;
-  private defaultModel?: string;
+  private defaults: Defaults;
 
-  constructor(server: Server, apiKey: string, defaultModel?: string) {
-    this.defaultModel = defaultModel;
+  constructor(server: Server, apiKey: string, defaults: Defaults) {
+    this.defaults = defaults;
     this.apiClient = new OpenRouterAPIClient(apiKey);
     this.openai = new OpenAI({
       apiKey,
@@ -45,15 +46,20 @@ export class ToolHandlers {
   }
 
   private register(server: Server) {
+    const d = this.defaults;
+
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: [
         {
           name: 'chat_completion',
-          description: 'Send messages to an OpenRouter model and get a response',
+          description: `Send messages to an OpenRouter model and get a response. Default model: ${d.chatModel} (override via OPENROUTER_DEFAULT_MODEL).`,
           inputSchema: {
             type: 'object',
             properties: {
-              model: { type: 'string', description: 'Model ID (optional, uses default)' },
+              model: {
+                type: 'string',
+                description: `Model ID. Default: ${d.chatModel}.`,
+              },
               messages: {
                 type: 'array',
                 minItems: 1,
@@ -76,13 +82,16 @@ export class ToolHandlers {
         },
         {
           name: 'analyze_image',
-          description: 'Analyze an image using a vision model',
+          description: `Analyze an image using a vision model. Default model: ${d.imageAnalysisModel} (override via OPENROUTER_IMAGE_ANALYSIS_MODEL).`,
           inputSchema: {
             type: 'object',
             properties: {
               image_path: { type: 'string', description: 'File path, URL, or data URL' },
               question: { type: 'string', description: 'Question about the image' },
-              model: { type: 'string' },
+              model: {
+                type: 'string',
+                description: `Model ID. Default: ${d.imageAnalysisModel}.`,
+              },
             },
             required: ['image_path'],
           },
@@ -120,26 +129,41 @@ export class ToolHandlers {
         },
         {
           name: 'generate_image',
-          description: 'Generate an image from a text prompt',
+          description: `Generate an image from a text prompt. Default model: ${d.imageGenerationModel} (override via OPENROUTER_IMAGE_GENERATION_MODEL).`,
           inputSchema: {
             type: 'object',
             properties: {
-              prompt: { type: 'string' },
-              model: { type: 'string' },
-              save_path: { type: 'string' },
+              prompt: { type: 'string', description: 'Text prompt describing the image' },
+              model: {
+                type: 'string',
+                description: `Model ID. Default: ${d.imageGenerationModel}.`,
+              },
+              save_path: {
+                type: 'string',
+                description: 'Optional path to save the generated image to disk',
+              },
             },
             required: ['prompt'],
           },
         },
         {
           name: 'analyze_audio',
-          description: 'Analyze or transcribe an audio file using a multimodal model',
+          description: `Analyze or transcribe an audio file using a multimodal model. Default model: ${d.audioAnalysisModel} (override via OPENROUTER_AUDIO_ANALYSIS_MODEL).`,
           inputSchema: {
             type: 'object',
             properties: {
-              audio_path: { type: 'string', description: 'File path, URL, or data URL (base64-encoded audio)' },
-              question: { type: 'string', description: 'Question or instruction about the audio (default: transcribe)' },
-              model: { type: 'string' },
+              audio_path: {
+                type: 'string',
+                description: 'File path, URL, or data URL (base64-encoded audio)',
+              },
+              question: {
+                type: 'string',
+                description: 'Question or instruction about the audio (default: transcribe)',
+              },
+              model: {
+                type: 'string',
+                description: `Model ID. Default: ${d.audioAnalysisModel}.`,
+              },
             },
             required: ['audio_path'],
           },
@@ -147,17 +171,30 @@ export class ToolHandlers {
         {
           name: 'generate_audio',
           description:
-            'Generate audio from a text prompt. Conversational models (e.g. openai/gpt-audio) respond in spoken audio. ' +
-            'Music models (e.g. google/lyria-3-clip-preview) need a structured prompt. ' +
-            'Output format is auto-detected and file extension is corrected automatically.',
+            `Generate audio from a text prompt. Conversational models (e.g. openai/gpt-audio) respond in spoken audio. ` +
+            `Music models (e.g. google/lyria-3-clip-preview) need a structured prompt. ` +
+            `Output format is auto-detected and file extension is corrected automatically. ` +
+            `Default model: ${d.audioGenerationModel} (override via OPENROUTER_AUDIO_GENERATION_MODEL).`,
           inputSchema: {
             type: 'object',
             properties: {
               prompt: { type: 'string', description: 'Text input' },
-              model: { type: 'string', description: 'Model ID (default: openai/gpt-audio)' },
-              voice: { type: 'string', description: 'Voice name (default: alloy)' },
-              format: { type: 'string', description: 'Requested format: pcm16 (default), mp3, flac, opus' },
-              save_path: { type: 'string', description: 'Path to save audio file. Extension auto-corrected.' },
+              model: {
+                type: 'string',
+                description: `Model ID. Default: ${d.audioGenerationModel}.`,
+              },
+              voice: {
+                type: 'string',
+                description: `Voice name. Default: ${d.audioVoice} (override via OPENROUTER_AUDIO_VOICE).`,
+              },
+              format: {
+                type: 'string',
+                description: `Requested format: pcm16, mp3, flac, opus, wav. Default: ${d.audioFormat} (override via OPENROUTER_AUDIO_FORMAT).`,
+              },
+              save_path: {
+                type: 'string',
+                description: 'Path to save audio file. Extension auto-corrected.',
+              },
             },
             required: ['prompt'],
           },
@@ -172,13 +209,13 @@ export class ToolHandlers {
           return handleChatCompletion(
             wrapToolArgs(args as ChatCompletionToolRequest | undefined),
             this.openai,
-            this.defaultModel,
+            this.defaults.chatModel,
           );
         case 'analyze_image':
           return handleAnalyzeImage(
             wrapToolArgs(args as AnalyzeImageToolRequest | undefined),
             this.openai,
-            this.defaultModel,
+            this.defaults.imageAnalysisModel,
           );
         case 'search_models':
           return handleSearchModels(
@@ -202,17 +239,23 @@ export class ToolHandlers {
           return handleGenerateImage(
             wrapToolArgs(args as GenerateImageToolRequest | undefined),
             this.openai,
+            this.defaults.imageGenerationModel,
           );
         case 'analyze_audio':
           return handleAnalyzeAudio(
             wrapToolArgs(args as AnalyzeAudioToolRequest | undefined),
             this.openai,
-            this.defaultModel,
+            this.defaults.audioAnalysisModel,
           );
         case 'generate_audio':
           return handleGenerateAudio(
             wrapToolArgs(args as GenerateAudioToolRequest | undefined),
             this.openai,
+            {
+              model: this.defaults.audioGenerationModel,
+              voice: this.defaults.audioVoice,
+              format: this.defaults.audioFormat,
+            },
           );
         default:
           throw new McpError(ErrorCode.MethodNotFound, `Unknown tool: ${name}`);

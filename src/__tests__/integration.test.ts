@@ -222,6 +222,7 @@ describeIf('Integration: analyze_audio', () => {
         },
       },
       openai,
+      'google/gemini-2.5-flash',
     );
     if (result.isError) {
       // 402 = insufficient balance — code works, account needs credits
@@ -241,6 +242,7 @@ describeIf('Integration: analyze_audio', () => {
     const result = await handleAnalyzeAudio(
       { params: { arguments: { audio_path: '' } } },
       openai,
+      'google/gemini-2.5-flash',
     );
     expect(result.isError).toBe(true);
   });
@@ -252,6 +254,8 @@ describeIf('Integration: generate_audio', () => {
   beforeAll(() => {
     openai = new OpenAI({ apiKey: API_KEY, baseURL: 'https://openrouter.ai/api/v1' });
   });
+
+  const audioDefaults = { model: 'openai/gpt-audio', voice: 'alloy', format: 'pcm16' };
 
   it('should generate audio from a text prompt', async () => {
     const result = await handleGenerateAudio(
@@ -265,6 +269,7 @@ describeIf('Integration: generate_audio', () => {
         },
       },
       openai,
+      audioDefaults,
     );
     // Either we get audio back or a graceful error (model availability varies)
     expect(result.content.length).toBeGreaterThan(0);
@@ -290,14 +295,21 @@ describeIf('Integration: generate_audio', () => {
         },
       },
       openai,
+      audioDefaults,
     );
     if (!result.isError) {
       const textContent = result.content.find((c: { type: string }) => c.type === 'text');
       expect((textContent as { text: string }).text).toContain('Audio saved to:');
       // Clean up - the actual path may have been corrected
-      const savedPath = (textContent as { text: string }).text.match(/Audio saved to: (.+?)(\s|\n|$)/)?.[1];
+      const savedPath = (textContent as { text: string }).text.match(
+        /Audio saved to: (.+?)(\s|\n|$)/,
+      )?.[1];
       if (savedPath) {
-        try { await fsPromises.unlink(savedPath); } catch { /* ignore */ }
+        try {
+          await fsPromises.unlink(savedPath);
+        } catch {
+          /* ignore */
+        }
       }
     }
   }, 60000);
@@ -306,6 +318,7 @@ describeIf('Integration: generate_audio', () => {
     const result = await handleGenerateAudio(
       { params: { arguments: { prompt: '' } } },
       openai,
+      audioDefaults,
     );
     expect(result.isError).toBe(true);
   });

@@ -2,8 +2,6 @@ import OpenAI from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions.js';
 import { prepareAudioData } from './audio-utils.js';
 
-const DEFAULT_MODEL = 'google/gemini-2.5-flash';
-
 export interface AnalyzeAudioToolRequest {
   audio_path: string;
   question?: string;
@@ -13,7 +11,7 @@ export interface AnalyzeAudioToolRequest {
 export async function handleAnalyzeAudio(
   request: { params: { arguments: AnalyzeAudioToolRequest } },
   openai: OpenAI,
-  defaultModel?: string,
+  defaultModel: string,
 ) {
   const { audio_path, question, model } = request.params.arguments;
 
@@ -25,7 +23,7 @@ export async function handleAnalyzeAudio(
     const audioData = await prepareAudioData(audio_path);
 
     const completion = await openai.chat.completions.create({
-      model: model || defaultModel || DEFAULT_MODEL,
+      model: model || defaultModel,
       messages: [
         {
           role: 'user',

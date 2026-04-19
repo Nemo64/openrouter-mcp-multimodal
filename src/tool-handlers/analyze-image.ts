@@ -2,8 +2,6 @@ import OpenAI from 'openai';
 import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions.js';
 import { prepareImageUrl } from './image-utils.js';
 
-const DEFAULT_MODEL = 'nvidia/nemotron-nano-12b-v2-vl:free';
-
 export interface AnalyzeImageToolRequest {
   image_path: string;
   question?: string;
@@ -13,7 +11,7 @@ export interface AnalyzeImageToolRequest {
 export async function handleAnalyzeImage(
   request: { params: { arguments: AnalyzeImageToolRequest } },
   openai: OpenAI,
-  defaultModel?: string,
+  defaultModel: string,
 ) {
   const { image_path, question, model } = request.params.arguments;
 
@@ -25,7 +23,7 @@ export async function handleAnalyzeImage(
     const imageUrl = await prepareImageUrl(image_path);
 
     const completion = await openai.chat.completions.create({
-      model: model || defaultModel || DEFAULT_MODEL,
+      model: model || defaultModel,
       messages: [
         {
           role: 'user',

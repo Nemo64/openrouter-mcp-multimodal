@@ -6,8 +6,7 @@ config(); // Load .env file if present
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { ToolHandlers } from './tool-handlers.js';
-
-const DEFAULT_MODEL = 'nvidia/nemotron-nano-12b-v2-vl:free';
+import { loadDefaults } from './defaults.js';
 
 // Exit on fatal errors to prevent silent zombie processes (issue #5)
 process.on('uncaughtException', (err) => {
@@ -25,8 +24,7 @@ if (!apiKey) {
   process.exit(1);
 }
 
-const defaultModel =
-  process.env.OPENROUTER_DEFAULT_MODEL || process.env.DEFAULT_MODEL || DEFAULT_MODEL;
+const defaults = loadDefaults();
 
 const server = new Server(
   { name: 'openrouter-multimodal-server', version: '1.8.0' },
@@ -35,7 +33,7 @@ const server = new Server(
 
 server.onerror = (error) => console.error('[MCP Error]', error);
 
-new ToolHandlers(server, apiKey, defaultModel);
+new ToolHandlers(server, apiKey, defaults);
 
 process.on('SIGINT', async () => {
   await server.close();
@@ -64,7 +62,7 @@ const transport = new StdioServerTransport(safeStdin, process.stdout);
 server
   .connect(transport)
   .then(() => {
-    console.error(`OpenRouter MCP server running (model: ${defaultModel})`);
+    console.error(`OpenRouter MCP server running (chat: ${defaults.chatModel})`);
   })
   .catch((err) => {
     console.error('[Fatal] Server failed to start:', err);

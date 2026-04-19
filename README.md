@@ -124,8 +124,14 @@ npx -y @smithery/cli install @stabgan/openrouter-mcp-multimodal --client claude
 | Environment Variable                  | Required | Default                               | Description                                           |
 | ------------------------------------- | -------- | ------------------------------------- | ----------------------------------------------------- |
 | `OPENROUTER_API_KEY`                  | Yes      | —                                     | Your OpenRouter API key                               |
-| `OPENROUTER_DEFAULT_MODEL`            | No       | `nvidia/nemotron-nano-12b-v2-vl:free` | Default model for chat, analyze, and similar tools    |
+| `OPENROUTER_DEFAULT_MODEL`            | No       | `nvidia/nemotron-nano-12b-v2-vl:free` | Default model for `chat_completion` and `analyze_image` (fallback) |
 | `DEFAULT_MODEL`                       | No       | —                                     | Alias for `OPENROUTER_DEFAULT_MODEL`                  |
+| `OPENROUTER_IMAGE_ANALYSIS_MODEL`     | No       | (uses `OPENROUTER_DEFAULT_MODEL`)     | Default model for `analyze_image`                     |
+| `OPENROUTER_AUDIO_ANALYSIS_MODEL`     | No       | `google/gemini-2.5-flash`             | Default model for `analyze_audio`                     |
+| `OPENROUTER_IMAGE_GENERATION_MODEL`   | No       | `google/gemini-2.5-flash-image`       | Default model for `generate_image`                    |
+| `OPENROUTER_AUDIO_GENERATION_MODEL`   | No       | `openai/gpt-audio`                    | Default model for `generate_audio`                    |
+| `OPENROUTER_AUDIO_VOICE`              | No       | `alloy`                               | Default voice for `generate_audio`                    |
+| `OPENROUTER_AUDIO_FORMAT`             | No       | `pcm16`                               | Default format for `generate_audio` (`pcm16`, `mp3`, `flac`, `opus`, `wav`) |
 | `OPENROUTER_MODEL_CACHE_TTL_MS`       | No       | `3600000`                             | How long cached `/models` data is valid (ms)          |
 | `OPENROUTER_IMAGE_MAX_DIMENSION`      | No       | `800`                                 | Longest edge for resize before vision requests (px)   |
 | `OPENROUTER_IMAGE_JPEG_QUALITY`       | No       | `80`                                  | JPEG quality after optimization (1–100)               |
@@ -198,6 +204,7 @@ Use generate_image with prompt "a cat astronaut on mars, digital art" and save t
 ```
 src/
 ├── index.ts              # Server entry point, env validation, graceful shutdown
+├── defaults.ts           # Centralized model/voice/format defaults (env-overridable)
 ├── tool-handlers.ts      # Tool registration and routing
 ├── model-cache.ts        # In-memory model cache (1hr TTL)
 ├── openrouter-api.ts     # OpenRouter REST client (native fetch)

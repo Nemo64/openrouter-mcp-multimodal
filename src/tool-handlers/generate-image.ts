@@ -8,11 +8,10 @@ export interface GenerateImageToolRequest {
   save_path?: string;
 }
 
-const DEFAULT_MODEL = 'google/gemini-2.5-flash-image';
-
 export async function handleGenerateImage(
   request: { params: { arguments: GenerateImageToolRequest } },
   openai: OpenAI,
+  defaultModel: string,
 ) {
   const { prompt, model, save_path } = request.params.arguments;
 
@@ -22,7 +21,7 @@ export async function handleGenerateImage(
 
   try {
     const completion = await openai.chat.completions.create({
-      model: model || DEFAULT_MODEL,
+      model: model || defaultModel,
       messages: [{ role: 'user', content: `Generate an image: ${prompt}` }],
     });
 
